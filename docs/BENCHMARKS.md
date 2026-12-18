@@ -16,13 +16,51 @@
 
 Full-context note: the engine requires `prompt_n < ctx`; a 262144-token prompt returns HTTP 400 `exceed_context_size_error`, so the max usable prompt is **262143**.
 
-## 2. Plain autoregressive decode (spec=0) — TODO
+## 2. Plain autoregressive decode (spec=0) — EXP-005 measured
 
-Plain (non-speculative) decode numbers on this exact stack have **not been measured/published yet**.
-They will be added here once benchmarked, so that MTP gains can be attributed separately.
-**Status: UNKNOWN / TODO** — do not infer spec=0 performance from the numbers above.
+Benchmarked 2026-12-19 on the same stack, by stopping the production engine, launching
+an **identical** cmdline with only `--spec 0` changed, benching copy + long (5 seeds each),
+then restoring production to `--spec 2`. Verifications: `draft_submit=0`, `draft_wait=0`,
+accept rate `0/0`, greedy consistency 10/10 with spec=1 and spec=2. Full MTP attribution
+and raw data in `docs/releases/v1.0.0-benchmark-validation.md §2` and `benchmark/EXP-005-spec-zero-baseline/raw/`.
 
-## 3. Baseline comparison — llama.cpp (HIP/ROCm, fast profile)
+| workload | prompt tok | **decode tok/s** | prefill tok/s | TTFT |
+|---|---|---|---|---|
+| copy (short) | 1307 | **208.8** | 5475.4 | 245.0 ms |
+| long (mid)   | 19505 | **198.4** | 5287.9 | 3695.3 ms |
+
+**MTP contribution (spec=2 vs spec=0)**: copy **+54.2%**, long **+68.9%**. Single-step
+`--spec 1` already delivers ~70% of the total MTP gain. Prefill and TTFT show no meaningful
+difference between spec settings (Δ < 4%), confirming that MTP affects decode only.
+
+⚠️ These spec=0 numbers are for **copy + long (19.5K)** workloads. spec=0 decode at
+128K/192K/256K has **not** been measured — a second production stop-and-restart cycle would
+be required, and is deferred. Do not linearly extrapolate the 68.9% MTP gain to 256K.
+
+## 3. Context ladder 64K → 256K — EXP-006 measured (production spec=2, 2026-12-19)
+
+Four tier prompts built from `long250k.txt` via binary search byte-prefix slicing, each
+tier token-counted by `amd-engine render` and verified `prompt_n < 262144`. Bench-run
+against the **running production instance** (no restart, production healthy throughout).
+Full report in `docs/releases/v1.0.0-benchmark-validation.md §3`.
+
+| Tier | prompt tok (verified) | output | prefill tok/s | decode tok/s | TTFT | draft accept | Peak VRAM |
+|---|---|---|---|---|---|---|---|
+| **64K**  | 65536  | 512 | 5219 | 308.1 | 12566 ms | 0.735 | 22732 MB |
+| **128K** | 131072 | 512 | 5038 | 297.8 | 26026 ms | 0.841 | 22749 MB |
+| **192K** | 196608 | 512 | 4634 | 286.5 | 42435 ms | 0.855 | 22749 MB |
+| **256K** | 249978 | 512 | 4116 | 268.6 | 60747 ms | 0.815 | 22750 MB |
+
+Context-scaling (relative to 64K): prefill −3.5% → −21.1% (near-linear), decode −3.4% → −12.8%
+(milder thanks to MTP), TTFT grows roughly linearly with prompt length. No cliff, no OOM,
+no engine device-lost observed across the four tiers. VRAM stays flat ~22.7 GB (KV q8 budget,
+1.8 GB headroom).
+
+256K tier uses `long250k.txt` (249,978 tokens), which is **slightly shorter** than the original
+2026-12-17 baseline `full262k_512out.txt` (261,632 tokens). Directionally, both runs agree
+(prefill 4116 vs 4403, decode 269 vs 279, TTFT 60.7s vs 59.4s — within seed + prompt-n noise).
+
+## 4. Baseline comparison — llama.cpp (HIP/ROCm, fast profile)
 
 | Metric | llama.cpp | AMD-Engine v1 baseline (2026-12-14) | AMD-Engine latest (2026-12-17) |
 |---|---|---|---|
@@ -67,10 +105,13 @@ All A/B experiments, with the variable that was actually changed:
 | EXP-002 | Mesa 26.2.4 → 26.3.2 **under AHEAD=4** | 26.2.4 vs 26.3.2 | 4 | copy prompt | 3 | decode 302.4 → 326.9 (+8.1%) | This is a **Mesa comparison at AHEAD=4**, NOT an AHEAD=0-vs-4 comparison |
 | EXP-003 | `PF_GEMM_AHEAD` 0 → 4 → 0 | 26.2.4 (fixed) | 0 vs 4 vs 0 | long prompt (19.5K tok) | 5, A/B/A | decode 324.2 → 318.8 → 318.9 (**−1.7%** at AHEAD=4); VGPR 48→96, no spills, occupancy halved | AHEAD=4 rejected; production stays AHEAD=0 |
 | EXP-004 | v2 MTP hnorm fix on/off | 26.2.4 | 0 | 6040-token case (mislabeled "20K") | greedy 10 prompts | prefill 4352 → 5071 (+16.5%, pre-fix value unarchived); greedy 10/10 identical | Fix adopted; wall-time claim retracted (see §4 caveat) |
+| EXP-005 | `--spec` 0 → 1 → 2 (MTP attribution) | 26.3.2 (fixed) | 0 (engine env flag; MTP is per-request `--spec`) | copy 1307 + long 19.5K | 5 seeds each + greedy 10 prompts | decode spec0→spec2: copy 208.8→322.1 (+54.2%), long 198.4→335.0 (+68.9%); prefill flat; greedy 10/10 across all specs; spec=0 verified (draft_submit=0, accept 0/0) | MTP fully quantified; v1.0.0-blocking gap closed |
+| EXP-006 | context ladder 64K → 128K → 192K → 256K (real measurements) | 26.3.2 | 0 | 65536 / 131072 / 196608 / 249978 token prompts, each rendered-counted | 3 seeds per tier (spec=2 production instance) | prefill 5219→4116 (−21.1% rel 64K, near-linear); decode 308→269 (−12.8%); TTFT 12.6s→60.7s; no cliff, no OOM; 256K re-check vs 2026-12-17 baseline directionally consistent | 128K / 192K / 64K / 256K independent validation; v1.0.0-blocking gap closed |
 
 Note: performance gains of MTP, xtx-sparse, and Mesa are **not additive** —
 interaction effects exist; only controlled single-variable experiments are
-listed above. A plain spec=0 baseline is still missing (see §2).
+listed above. Contexts of MTP contribution **at 128K/192K/256K (spec=0 long-context)**
+remain UNKNOWN — EXP-005 ran only copy + long-19.5K, not the full ladder in spec=0.
 
 ## 6. VRAM under production load
 

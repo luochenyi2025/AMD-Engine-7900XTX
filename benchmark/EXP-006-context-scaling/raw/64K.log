@@ -1,0 +1,10 @@
+benchrun: hashing /home/luochenyi/exp006-prompts/prompt-64K.txt (cached afterwards)
+/home/luochenyi/exp006-prompts/prompt-64K.txt seed 1: 65536 + 0 cached prompt tokens, 512 tokens at 308.1 tok/s (length), drafts 291/382, wall 14.18 s
+/home/luochenyi/exp006-prompts/prompt-64K.txt seed 2: 65536 + 0 cached prompt tokens, 512 tokens at 276.0 tok/s (length), drafts 260/395, wall 14.43 s
+/home/luochenyi/exp006-prompts/prompt-64K.txt seed 3: 65536 + 0 cached prompt tokens, 512 tokens at 314.7 tok/s (length), drafts 298/378, wall 14.25 s
+
+decode tok/s, min / p10 / median / p90 / max over 3 seeds; round ms p10 / median / p90:
+  /home/luochenyi/exp006-prompts/prompt-64K.txt 276.0 / 282.4 / 308.1 / 313.4 / 314.7   rounds 6.85 / 7.68 / 7.83 ms
+  /home/luochenyi/exp006-prompts/prompt-64K.txt prefill tok/s 5199.0 / 5203.1 / 5219.4 / 5238.2 / 5242.9   TTFT ms 12510.3 / 12521.4 / 12565.5 / 12604.8 / 12614.6   cached 0.0
+                     host µs per round: ple 5.5 · params 0.4 · write 3.5 · sync 0.6 · draft_submit 16.0 · draft_wait 721.8 · draft_host 2.8 · trunk_submit 15.8 · trunk_wait 6711.2 · trunk_host 4.2 · readback 6.6 · compare 0.3 · commit 0.3 · stream 4.0 · ckpt 0.0 · stamps 0.0 · other 1.1 · round 7494.1
+wrote /home/luochenyi/exp006-raw/64K.jsonl

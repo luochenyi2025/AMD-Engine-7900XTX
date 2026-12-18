@@ -1,0 +1,10 @@
+== stopped at: 2026-12-19T02:35:47+08:00 ==
+PID: 130880
+CMDLINE: ./target/release/amd-engine-server --model /home/luochenyi/qwen4-a3b/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf --host 127.0.0.1 --port 18796 --ctx 262144 --kv q8 --park 0 --host-cache-budget 8 --spec 2 --mmproj /home/luochenyi/qwen4-a3b/mmproj-BF16.gguf --image-min-tokens 1024 --image-max-tokens 1024 --vision-reserve 256 --preload 
+CWD: /home/luochenyi/AMD-Engine
+STARTED: Fri Dec 18 13:20:02 2026
+== vram before stop ==
+        USED_VRAM: 22760 MB
+        FREE_VRAM: 1800 MB
+        USED_VRAM: 135 MB
+        FREE_VRAM: 24425 MB

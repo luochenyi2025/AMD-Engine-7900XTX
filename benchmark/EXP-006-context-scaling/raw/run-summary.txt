@@ -1,0 +1,13 @@
+== 64K end: elapsed 43s, exit=0 ==
+        USED_VRAM: 22747 MB
+        FREE_VRAM: 1813 MB
+{"status":"ok","loaded":true,"pending":0}== 128K end: elapsed 83s, exit=0 ==
+        USED_VRAM: 22749 MB
+        FREE_VRAM: 1811 MB
+{"status":"ok","loaded":true,"pending":0}== 192K end: elapsed 133s, exit=0 ==
+        USED_VRAM: 22749 MB
+        FREE_VRAM: 1811 MB
+{"status":"ok","loaded":true,"pending":0}== 256K end: elapsed 188s, exit=0 ==
+        USED_VRAM: 22751 MB
+        FREE_VRAM: 1809 MB
+{"status":"ok","loaded":true,"pending":0}

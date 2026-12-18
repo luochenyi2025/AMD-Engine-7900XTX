@@ -1,0 +1,10 @@
+benchrun: hashing /home/luochenyi/exp006-prompts/prompt-192K.txt (cached afterwards)
+/home/luochenyi/exp006-prompts/prompt-192K.txt seed 1: 196608 + 0 cached prompt tokens, 512 tokens at 280.8 tok/s (length), drafts 301/371, wall 43.89 s
+/home/luochenyi/exp006-prompts/prompt-192K.txt seed 2: 196608 + 0 cached prompt tokens, 512 tokens at 303.3 tok/s (length), drafts 319/353, wall 44.17 s
+/home/luochenyi/exp006-prompts/prompt-192K.txt seed 3: 196608 + 0 cached prompt tokens, 512 tokens at 286.5 tok/s (length), drafts 309/362, wall 44.62 s
+
+decode tok/s, min / p10 / median / p90 / max over 3 seeds; round ms p10 / median / p90:
+  /home/luochenyi/exp006-prompts/prompt-192K.txt 280.8 / 282.0 / 286.5 / 299.9 / 303.3   rounds 8.03 / 8.77 / 9.19 ms
+  /home/luochenyi/exp006-prompts/prompt-192K.txt prefill tok/s 4596.5 / 4604.1 / 4634.5 / 4671.6 / 4680.9   TTFT ms 42014.5 / 42098.6 / 42435.2 / 42715.2 / 42785.2   cached 0.0
+                     host µs per round: ple 5.9 · params 0.5 · write 3.6 · sync 0.1 · draft_submit 16.5 · draft_wait 874.0 · draft_host 2.7 · trunk_submit 15.0 · trunk_wait 7794.5 · trunk_host 4.3 · readback 6.8 · compare 0.4 · commit 0.3 · stream 4.3 · ckpt 0.0 · stamps 0.0 · other 1.5 · round 8730.2
+wrote /home/luochenyi/exp006-raw/192K.jsonl

@@ -1,0 +1,135 @@
+{
+ "spec": "0",
+ "results": [
+  {
+   "i": 0,
+   "prompt": "What is the capital of France? Answer in one sentence.",
+   "output": "The capital of France is Paris.",
+   "usage": {
+    "prompt_tokens": 34,
+    "completion_tokens": 24,
+    "total_tokens": 58,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    }
+   }
+  },
+  {
+   "i": 1,
+   "prompt": "Write a haiku about autumn rain.",
+   "output": "",
+   "usage": {
+    "prompt_tokens": 30,
+    "completion_tokens": 64,
+    "total_tokens": 94,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    }
+   }
+  },
+  {
+   "i": 2,
+   "prompt": "Explain what a GPU shader compiler does, in two sentences.",
+   "output": "",
+   "usage": {
+    "prompt_tokens": 35,
+    "completion_tokens": 64,
+    "total_tokens": 99,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    }
+   }
+  },
+  {
+   "i": 3,
+   "prompt": "List the first five prime numbers.",
+   "output": "The first five prime numbers are:\n\n**2, 3, 5, 7, 11**\n\nA prime number is a whole number greater than ",
+   "usage": {
+    "prompt_tokens": 29,
+    "completion_tokens": 64,
+    "total_tokens": 93,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    }
+   }
+  },
+  {
+   "i": 4,
+   "prompt": "Translate 'good morning' into French, German, and Spanish.",
+   "output": "",
+   "usage": {
+    "prompt_tokens": 35,
+    "completion_tokens": 64,
+    "total_tokens": 99,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    }
+   }
+  },
+  {
+   "i": 5,
+   "prompt": "A train travels 120 km in 1.5 hours. What is its average speed?",
+   "output": "## Solution\n\n**Given:**\n- Distance = 120 km\n- Time = 1.5 hours\n\n**Formula:**\n\n$$\\text{Average speed",
+   "usage": {
+    "prompt_tokens": 43,
+    "completion_tokens": 64,
+    "total_tokens": 107,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    }
+   }
+  },
+  {
+   "i": 6,
+   "prompt": "Describe the color blue to someone who has never seen it.",
+   "output": "",
+   "usage": {
+    "prompt_tokens": 34,
+    "completion_tokens": 64,
+    "total_tokens": 98,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    }
+   }
+  },
+  {
+   "i": 7,
+   "prompt": "What year did the Apollo 11 mission land on the Moon?",
+   "output": "",
+   "usage": {
+    "prompt_tokens": 36,
+    "completion_tokens": 64,
+    "total_tokens": 100,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    }
+   }
+  },
+  {
+   "i": 8,
+   "prompt": "Write a one-paragraph summary of photosynthesis.",
+   "output": "",
+   "usage": {
+    "prompt_tokens": 32,
+    "completion_tokens": 64,
+    "total_tokens": 96,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    }
+   }
+  },
+  {
+   "i": 9,
+   "prompt": "Count from 1 to 20, separated by commas.",
+   "output": "1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13,",
+   "usage": {
+    "prompt_tokens": 35,
+    "completion_tokens": 64,
+    "total_tokens": 99,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,36 @@
+amd-engine-server: --ctx 262144, KV q8 (explicit), 1 sequence(s), 262144 tokens each, 106496 on GPU per sequence
+amd-engine-server: n-gram bundled IQ4_NL, 72 bytes per row, 10.73 GiB on host
+amd-engine-server: listening on http://127.0.0.1:18796
+engine: RX 7900 XTX Q8 sparse decode s256x4 enabled
+engine: vision tower loaded in 0.99 s (1 MiB of parameters and 850 of 850 MiB of weights on the card (2458 MiB of device heap were free, reserve 256), the rest streamed from host memory, scratch 229 of the prefill scratch's 419 MiB)
+engine: model loaded in 7.46 s
+engine: memory (MiB)            device       BAR      host
+engine:   weights                19555.4                    
+engine:   step buffer                          0.1          
+engine:   decode scratch             2.7                    
+engine:   GDN states                62.8                    
+engine:   K/V caches              1265.0                    
+engine:   MTP K/V cache            126.5                    
+engine:   K/V history (host)                          2992.0
+engine:   K/V slots                189.9                    
+engine:   window scratch            16.7                    
+engine:   draft shortlist           78.8       0.2          
+engine:   prefill scratch          419.4                    
+engine:   prefill step + PLE                  16.0          
+engine:   = listed               21717.1      16.3    2992.0
+engine:   process holds          22569.1      20.3    3900.0
+engine:     high-water           22569.1      20.3    3970.5
+engine:   heap size              24320.0     256.0   15509.5
+engine:   budget                 24176.9     235.5   15478.4
+engine:   usage (driver)         22569.2      21.8    3900.0
+engine:   free                    1607.7     213.7   11578.4
+engine:   checkpoints held 0; park copies 12.7 KB per position + its checkpoints
+engine:   prefill scratch, chunks of 2048 tokens: 419.4 MiB
+engine:     decoded weights | mixer input tiles        73.0
+engine:     mixer down partials | mixed                48.0
+engine:     residual                                   64.0
+engine:     small                                       3.1
+engine:     family region                             229.3
+engine:     exact-mode inputs                           2.1
+engine:     family region = largest of: GDN 160.5, attention 169.4, MoE 229.3, PLE 144.3, MTP 122.5
+engine: n-gram table not locked (Cannot allocate memory (os error 12)); raise LimitMEMLOCK for this service
