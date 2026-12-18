@@ -34,29 +34,34 @@ and raw data in `docs/releases/v1.0.0-benchmark-validation.md §2` and `benchmar
 difference between spec settings (Δ < 4%), confirming that MTP affects decode only.
 
 ⚠️ These spec=0 numbers are for **copy + long (19.5K)** workloads. spec=0 decode at
-128K/192K/256K has **not** been measured — a second production stop-and-restart cycle would
-be required, and is deferred. Do not linearly extrapolate the 68.9% MTP gain to 256K.
+128K/192K/~250K has **not** been measured — a second production stop-and-restart cycle would
+be required, and is deferred. Do not linearly extrapolate the 68.9% MTP gain to ~250K.
 
-## 3. Context ladder 64K → 256K — EXP-006 measured (production spec=2, 2026-12-19)
+## 3. Context ladder 64K → ~250K — EXP-006 measured (production spec=2, 2026-12-19)
 
 Four tier prompts built from `long250k.txt` via binary search byte-prefix slicing, each
 tier token-counted by `amd-engine render` and verified `prompt_n < 262144`. Bench-run
 against the **running production instance** (no restart, production healthy throughout).
 Full report in `docs/releases/v1.0.0-benchmark-validation.md §3`.
 
+> **Naming convention**: top tier is `long250k.txt` full = **249,978 tokens** (≈250K), not
+> the 262,144 "256K ctx ceiling" which is unusable (HTTP 400 contract). Do not confuse
+> 249,978 with the ctx limit.
+
 | Tier | prompt tok (verified) | output | prefill tok/s | decode tok/s | TTFT | draft accept | Peak VRAM |
 |---|---|---|---|---|---|---|---|
 | **64K**  | 65536  | 512 | 5219 | 308.1 | 12566 ms | 0.735 | 22732 MB |
 | **128K** | 131072 | 512 | 5038 | 297.8 | 26026 ms | 0.841 | 22749 MB |
 | **192K** | 196608 | 512 | 4634 | 286.5 | 42435 ms | 0.855 | 22749 MB |
-| **256K** | 249978 | 512 | 4116 | 268.6 | 60747 ms | 0.815 | 22750 MB |
+| **~250K** | 249978 | 512 | 4116 | 268.6 | 60747 ms | 0.815 | 22750 MB |
 
 Context-scaling (relative to 64K): prefill −3.5% → −21.1% (near-linear), decode −3.4% → −12.8%
-(milder thanks to MTP), TTFT grows roughly linearly with prompt length. No cliff, no OOM,
+(milder than prefill — hypothesised MTP absorbed KV-cache cost, but **unproven**: spec=0 long-context
+run needed for causal attribution), TTFT grows roughly linearly with prompt length. No cliff, no OOM,
 no engine device-lost observed across the four tiers. VRAM stays flat ~22.7 GB (KV q8 budget,
 1.8 GB headroom).
 
-256K tier uses `long250k.txt` (249,978 tokens), which is **slightly shorter** than the original
+~250K tier uses `long250k.txt` (249,978 tokens), which is **slightly shorter** than the original
 2026-12-17 baseline `full262k_512out.txt` (261,632 tokens). Directionally, both runs agree
 (prefill 4116 vs 4403, decode 269 vs 279, TTFT 60.7s vs 59.4s — within seed + prompt-n noise).
 
