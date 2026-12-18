@@ -1,0 +1,53 @@
+AMD-Engine-7900XTX
+Copyright (c) 2026 luochenyi2025
+
+=====================================================================
+1. Original content of this project
+=====================================================================
+The original materials of this repository — deployment guides, upgrade
+tutorials, benchmark records, analysis reports, server configuration
+templates, scripts, and the MTP hnorm fix patch — are licensed under
+the MIT License (see LICENSE).
+
+=====================================================================
+2. Upstream engine: AMD-Engine / Crimson
+=====================================================================
+The inference engine used and documented here is AMD-Engine, an
+open-source project by Maggus407.
+
+- Upstream (current):  https://github.com/Maggus407/Crimson  (MIT License)
+- Former location:     AMD-Engine/AMD-Engine (no longer resolves)
+- Production commit:   1b1182e (branch fix/mtp-hnorm-fullwidth)
+- Rollback point:      33151a4
+
+The directory `engine-src/` is a vendored source snapshot of the
+upstream engine at commit 1b1182e. It retains all upstream copyright
+and license notices. Upstream code is NOT original work of this
+project and remains governed by the upstream MIT License.
+Note: upstream Crimson master does NOT contain commit 1b1182e as of
+2026-12-19 (verified).
+
+=====================================================================
+3. MTP hnorm fix patch
+=====================================================================
+`server/patches/v2-mtp-hnorm-fix-code.patch` contains modifications to
+the upstream kernel source (kernels/mtp_in.comp, kernels/inc/common.glsl)
+made in the upstream author's repository branch history (commit range
+33151a4..1b1182e, "fix: MTP hnorm full-width RMSNorm (b13005 #33778)").
+The patch is provided so that the documented production environment can
+be reconstructed; upstream copyright applies to the modified files.
+
+=====================================================================
+4. Third-party components (summary)
+=====================================================================
+See THIRD-PARTY-NOTICES.md for the full list. Key components:
+
+- Mesa (RADV/ACO Vulkan driver) — MIT License. The Mesa 26.3.2
+  libvulkan_radeon.so referenced in this project was built from Mesa
+  source; no Mesa binaries are distributed in this repository.
+- Rust toolchain and Cargo dependencies — per each crate's license
+  (see engine-src/Cargo.lock).
+- Qwen4-35B-A3B model weights and mmproj-BF16 vision tower — NOT
+  included in this repository; governed by their original model
+  licenses. This project's MIT License does not apply to model
+  weights or model-related assets.

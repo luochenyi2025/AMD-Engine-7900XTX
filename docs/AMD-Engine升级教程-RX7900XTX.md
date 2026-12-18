@@ -329,7 +329,9 @@ bench 参数：`--no-warmup`，`n=256`，3 seeds，`ctx=262144, kv=q8, spec=2`�
 | long | 19505 | **5356.86 t/s**（3.6411s） | **338.46 t/s**（0.7564s） | 3648.9 ms | 156/184 ≈ 85% |
 | 满上下文 | 261632 | **4403.1 t/s**（59.43s） | **279.0 t/s**（512 output） | 59432.2 ms | 309/370 ≈ 83.5% |
 
-**Mesa 26.3.2 A/B（copy prompt，AHEAD=0）**：decode 302.8 → 318.9 t/s（**+5.3%**），prefill 5220 → 5463 t/s（**+4.6%**）；AHEAD=4：decode 302.4 → 326.9 t/s（**+8.1%**）。ISA 证据：`global_load_b32` 1950 → 1478（**-24.2%**）。详见附录 E。
+**Mesa 26.3.2 A/B（copy prompt，AHEAD=0）**：decode 302.8 → 318.9 t/s（**+5.3%**），prefill 5220 → 5463 t/s（**+4.6%**）；**AHEAD=4 组（同为 Mesa 版本对比，非 AHEAD 消融）**：decode 302.4 → 326.9 t/s（**+8.1%**）。ISA 证据：`global_load_b32` 1950 → 1478（**-24.2%**）。详见附录 E。
+
+> **实验口径说明（2026-12-19 增补）**：上表 AHEAD=0/AHEAD=4 两行是 **Mesa 26.2.4 vs 26.3.2 的对比**（各自固定 AHEAD 值），不是 AHEAD=0 vs 4 的消融实验。AHEAD 消融（Mesa 26.2.4 固定、AHEAD 0→4→0、5 seeds）结论为 decode **−1.7%**，生产保持 AHEAD=0。统一实验登记表见 `docs/BENCHMARKS.md` §5（EXP-001～004）。
 
 ### 7.3 验收门槛 vs 实测
 
@@ -1065,13 +1067,19 @@ curl -s http://127.0.0.1:18796/v1/chat/completions ...
 
 ### D.5 性能提升总结
 
+> **2026-12-19 口径更正**：本表"20K"用例经原始数据溯源（`bench-v2-post-fix/bench-after.json`）实际为
+> **6040 prompt tokens / 77 output tokens**，并非 20K token。修复后数字（prefill 5071 t/s、wall 1488ms
+> ≈ TTFT 1199.7ms + decode）可溯源；但修复前基线（4352 t/s / 19243ms）**未在任何归档原始数据中找到**。
+> 因此 **"−23% wall time" 结论撤回**，不得用于性能宣传；"+16.5% prefill" 应读作"6040-token 用例上的提升"。
+> 详见 `docs/BENCHMARKS.md` §4 caveat 与实验登记表。
+
 | 指标 | v1 修复前 | **v2 修复后** | 提升 |
 |---|---|---|---|
 | 贪心一致性（10 prompt）| — | **10/10 ✅** | diff=0 |
-| **20K prefill** | 4352 t/s | **5071 t/s** | **+16.5%** |
-| **20K wall time** | 19243 ms | **1488 ms** | **-23%** |
+| **6040-token 用例 prefill**（原标"20K"） | 4352 t/s（未归档） | **5071 t/s** | **+16.5%** |
+| ~~20K wall time~~ | ~~19243 ms~~（未归档） | ~~1488 ms~~ | **已撤回** |
 | 2K decode | 275 t/s | **288 t/s** | +4.7% |
-| 20K decode | 280 t/s | 262 t/s | -6.4% |
+| 6040-token 用例 decode | 280 t/s（未归档） | 262 t/s | -6.4% |
 | 128K decode | — | **284 t/s** | — |
 | VRAM | 22543 MB | **22741 MB** | +0.9% 稳定 |
 

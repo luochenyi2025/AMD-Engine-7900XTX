@@ -1,0 +1,21 @@
+# Upstream repository pinning record
+# Recorded: 2026-12-19
+
+upstream_current:   https://github.com/Maggus407/Crimson
+upstream_former:    AMD-Engine/AMD-Engine  (no longer resolves; renamed/moved)
+upstream_license:   MIT (verified on GitHub project page and engine-src/Cargo.toml)
+
+production_commit:  1b1182e
+production_branch:  fix/mtp-hnorm-fullwidth
+production_message: "fix: MTP hnorm full-width RMSNorm (b13005 #33778) - Vulkan kernel only"
+rollback_point:     33151a4
+patch_range:        33151a4..1b1182e
+patch_file:         server/patches/v2-mtp-hnorm-fix-code.patch
+
+# Verification 2026-12-19 (fetch of Crimson master 782647d):
+#   - 1b1182e is NOT an ancestor of Crimson master
+#   - Crimson master contains no hnorm-related commits
+# => Reproducing this project requires Crimson (or engine-src/ snapshot)
+#    PLUS the patch above.
+
+vendored_snapshot:  engine-src/  (git archive of 1b1182e, sanitized, 661 files)

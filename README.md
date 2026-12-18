@@ -63,7 +63,7 @@ Let's see how much more we can get out of AMD consumer GPUs.
 
 8. **VRAM**: USED = 22738 MB / FREE = 1822 MB (**92.6%**). llama.cpp baseline: **99.7% used, only 74 MB free** — 256K context was OOM-infeasible there.
 9. **Change history**:
-   - **v2**: MTP hnorm kernel fix → prefill **+16.5%**, greedy output consistency 10/10 unchanged;
+   - **v2**: MTP hnorm kernel fix → prefill **+16.5%** (on a 6040-token workload, originally mislabeled "20K"; the previously claimed "−23% wall time" has been **retracted** — see [docs/BENCHMARKS.md](docs/BENCHMARKS.md) §4), greedy output consistency 10/10 unchanged;
    - **v3**: Mesa 26.3.2 SO replacement only, **no engine source changes** → decode **+5.3–8.1%**, ISA evidence: `global_load_b32` **−24.2%**.
 10. **Boundaries**: the `PF_GEMM_AHEAD=4` experiment **regressed** decode (occupancy halved); production stays at **AHEAD=0**. The MTP weights are still the 2026-12-04 build — **updating them may bring further gains**.
 
@@ -102,7 +102,16 @@ logs/                        Execution logs
 1. Read the main tutorial (`docs/AMD-Engine升级教程-RX7900XTX.md`) for environment audit, build, load test and deployment;
 2. For systemd deployment use the two units under `server/systemd/` (configure `LimitMEMLOCK` first, tutorial §5.3);
 3. Independent re-test: see [docs/REPRODUCE.md](docs/REPRODUCE.md);
-4. Mesa 26.3.2 evaluation and A/B evidence: `docs/upgrade-records/mesa-2632-*.md`.
+4. Mesa 26.3.2 evaluation and A/B evidence: `docs/upgrade-records/mesa-2632-*.md`;
+5. Exact build/driver/model versions for reproduction: [docs/build-manifest.json](docs/build-manifest.json); upstream pinning: [upstream/repository.txt](upstream/repository.txt).
+
+## License
+
+AMD-Engine-7900XTX original project materials are licensed under the MIT License.
+
+This repository includes or references third-party software and upstream components that retain their respective copyrights and licenses. See [NOTICE](NOTICE) and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for attribution and licensing details.
+
+The MIT License for this project does not supersede the licenses of third-party components, model weights, or external dependencies.
 
 > 中文完整说明见下方「部署与升级完整项目」部分。
 
@@ -133,7 +142,7 @@ logs/                        Execution logs
 
 8. **VRAM**：USED = 22738 MB / FREE = 1822 MB，占用 **92.6%**；对比 llama.cpp 基线 **99.7%（仅剩 74 MB）**，256K 上下文在 llama.cpp 上 OOM 不可行。
 9. **变更来源**：
-   - **v2**：MTP hnorm 内核修复 → prefill **+16.5%**，输出贪心一致性 10/10 无变化；
+   - **v2**：MTP hnorm 内核修复 → prefill **+16.5%**（实测用例为 6040 token，原标"20K"有误；此前宣称的"wall time −23%"已**撤回**，见 `docs/BENCHMARKS.md` §4），输出贪心一致性 10/10 无变化；
    - **v3**：仅替换 Mesa 26.3.2 SO，**不改动引擎源码** → decode **+5.3%–8.1%**，ISA 证据 `global_load_b32` **−24.2%**（详见 `docs/upgrade-records/mesa-2632-*.md`）。
 10. **边界说明**：`PF_GEMM_AHEAD=4` 实验 decode 反而下降（occupancy 减半），**生产保持 AHEAD=0**；当前 MTP 权重仍是旧版（2026-12-04），**待后续更新 MTP 权重仍有进一步提升空间**。
 

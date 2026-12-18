@@ -1,0 +1,5 @@
+4edbb255744dc13842524fc7092b812d9f1291c2609c3724ad042f140a0f8044  v2-mtp-hnorm-fix-code.patch
+
+# Verify with: sha256sum -c patches.sha256
+# Patch applies to: upstream kernel sources at 33151a4 (see upstream/repository.txt).
+# On newer upstream (Crimson master) conflict resolution may be required.

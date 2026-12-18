@@ -1,0 +1,59 @@
+{
+  "manifest_version": 1,
+  "recorded": "2026-12-19",
+  "host": {
+    "os": "Ubuntu 26.04.1",
+    "kernel": "7.0",
+    "cpu": "Intel i7-6700K",
+    "ram": "32GB DDR4",
+    "gpu": "AMD Radeon RX 7900 XTX 24GB",
+    "gpu_pci": "1002: Navi 31 [Radeon RX 7900 XT/7900 XTX/7900 GRE/7900M] rev c8",
+    "gpu_arch": "gfx1100 (RADV NAVI31)"
+  },
+  "engine": {
+    "upstream": "https://github.com/Maggus407/Crimson",
+    "commit": "1b1182e",
+    "branch": "fix/mtp-hnorm-fullwidth",
+    "rollback_point": "33151a4",
+    "patch": {
+      "file": "server/patches/v2-mtp-hnorm-fix-code.patch",
+      "sha256": "4edbb255744dc13842524fc7092b812d9f1291c2609c3724ad042f140a0f8044"
+    },
+    "build_features": "engine/xtx-sparse",
+    "binary": "target/release/amd-engine-server",
+    "binary_sha256": "c99d439fc203f8ad41e499aa42d5f244e4ade2ff707a6dd7d3bf1f49f7111eaa",
+    "runtime_args": "--ctx 262144 --kv q8 --park 0 --host-cache-budget 8 --spec 2 --mmproj <mmproj-BF16.gguf> --image-min-tokens 1024 --image-max-tokens 1024 --vision-reserve 256 --preload"
+  },
+  "toolchain": {
+    "rustc": "1.99.1 (58cf8f9c3 2026-10-13)",
+    "cargo": "1.99.1 (5f94df478 2026-08-27)",
+    "glslang": "16.2.0 (Ubuntu glslang-tools)"
+  },
+  "driver": {
+    "mesa_apt_package": "26.2.4 (Ubuntu resolute-updates)",
+    "mesa_runtime": "26.3.2 (manual SO replacement, NOT apt-managed)",
+    "libvulkan_radeon_sha256": "7da1ab7a77458546631fd5ef35450050ded8959242363a82d8494468a0ba34d4",
+    "backup_26_2_4_sha256": "03ba104611f1eef6f6de94e49fac00dc90711d40f937e7272e78f1328ee53e47",
+    "cooperative_matrix": "VK_KHR_cooperative_matrix rev 2"
+  },
+  "model": {
+    "name": "Qwen4-35B-A3B-UD-IQ4_XS",
+    "shard1": {
+      "file": "Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+      "sha256": "513d029c8c267ee07c9d6742dd9958629bb73d4046604524ce3a6734b813120c"
+    },
+    "shard2": {
+      "file": "Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf",
+      "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+    },
+    "mmproj": "mmproj-BF16.gguf (861MB, shared with previous llama.cpp deployment)",
+    "weights_license_note": "model weights are NOT in this repository and are not covered by its MIT License"
+  },
+  "measured_baseline_2026_12_17": {
+    "copy": { "prompt_tokens": 1307, "prefill_tps": 5528.8, "decode_tps_mtp": 329.7, "ttft_ms": 244.7 },
+    "long": { "prompt_tokens": 19505, "prefill_tps": 5356.9, "decode_tps_mtp": 338.5, "ttft_ms": 3648.9 },
+    "full_context": { "prompt_tokens": 261632, "output_tokens": 512, "prefill_tps": 4403.1, "decode_tps_mtp": 279.0, "ttft_ms": 59432.2 },
+    "vram_used_mb": 22738,
+    "vram_free_mb": 1822
+  }
+}
