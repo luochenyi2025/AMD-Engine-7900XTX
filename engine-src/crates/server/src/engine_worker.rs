@@ -1,0 +1,228 @@
+//! The thread that owns the GPU: loads the model for the first request, serves the jobs on one decoder
+//! and one [`Session`] (prefix reuse, checkpoints, parked sequences) — one at a time, or two side by
+//! side with `--seqs 2` (`jobs.rs`) — and frees the card after `idle` without a request.
+//!
+//! After a GPU error the thread unloads and refuses every later request: a lost device usually means
+//! an amdgpu reset, and the workload must not be repeated blindly from a desktop session.
+
+use crate::tower::Tower;
+use crate::worker::{Command, Failure, GenStats};
+use engine::decode::Decoder;
+use engine::spec::{self, Session};
+use gpu::Gpu;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::Receiver;
+use std::time::Instant;
+
+mod marks;
+mod options;
+pub use options::Options;
+mod held;
+mod jobs;
+mod request;
+mod run;
+
+fn failure(e: gpu::Error) -> Failure {
+    match e {
+        gpu::Error::OutOfBudget { .. } => Failure::Unavailable(format!("cannot load: {e}")),
+        e => Failure::Internal(e.to_string()),
+    }
+}
+
+/// Also clear the health flag if the worker unwinds during generation.
+struct Unload<'a>(&'a AtomicBool);
+
+impl Drop for Unload<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Relaxed);
+    }
+}
+
+/// Serves `rx` until every sender is gone. `eog` = the end-of-generation tokens, `special` = the
+/// control tokens for the draft shortlist, `loaded` mirrors whether the model sits in VRAM.
+pub fn run(
+    rx: Receiver<Command>,
+    w: Arc<model::Weights>,
+    eog: Vec<u32>,
+    special: Vec<u32>,
+    opt: Options,
+    loaded: Arc<AtomicBool>,
+) {
+    let mut broken: Option<String> = None;
+    let attempt = |mut next| {
+        let result = {
+            let _unload = Unload(&loaded);
+            serve(&rx, &mut next, &w, &eog, &special, &opt, &loaded)
+        };
+        // Even a preloaded worker can hold a queued job behind a running
+        // generation when that generation fails. Preserve the actual error.
+        match (next, &result) {
+            (Some(Command::Gen(j)), Err(e)) => j.sink.finish(Err(e.clone())),
+            // The session has dropped its GPU resources and the health flag is clear.
+            (Some(Command::Unload { done, .. }), Ok(())) => {
+                let _ = done.send(());
+            }
+            _ => {}
+        }
+        result
+    };
+    if opt.preload {
+        // serves until the senders are gone or the card is freed (`idle`); later loads are lazy
+        match attempt(None) {
+            Ok(()) => {}
+            Err(Failure::Internal(m)) => {
+                eprintln!("engine: {m}");
+                broken = Some(m);
+            }
+            // the card is busy or short of memory: the first request tries again and answers 503
+            Err(e) => eprintln!("engine: preload: {e:?}"),
+        }
+    }
+    while let Ok(cmd) = rx.recv() {
+        let job = match cmd {
+            // the card is already free — an unload landed between sessions
+            Command::Unload { done, .. } => {
+                let _ = done.send(());
+                continue;
+            }
+            Command::Gen(job) => job,
+        };
+        if let Some(why) = &broken {
+            job.sink.finish(Err(Failure::Unavailable(format!(
+                "the engine stopped after a GPU error ({why}); check the kernel log and restart the server"
+            ))));
+            continue;
+        }
+        if job.cancel.load(Ordering::Relaxed) {
+            job.sink.finish(Ok(GenStats::default()));
+            continue;
+        }
+        if let Err(e) = attempt(Some(Command::Gen(job))) {
+            eprintln!("engine: {e:?}");
+            if let Failure::Internal(m) = e {
+                broken = Some(m);
+            }
+        }
+    }
+}
+
+/// Loads, serves `next` and what follows, unloads. `Err` = a failure of the job still in `next`
+/// (loading) — failures of a generation are reported to their job and returned as well.
+fn serve(
+    rx: &Receiver<Command>,
+    next: &mut Option<Command>,
+    w: &Arc<model::Weights>,
+    eog: &[u32],
+    special: &[u32],
+    opt: &Options,
+    loaded: &AtomicBool,
+) -> Result<(), Failure> {
+    let t_load = Instant::now();
+    let g = Gpu::new().map_err(failure)?;
+    let (dw, _) = engine::weights::load_experts(&g, &w.model, opt.reserve, opt.host_expert_layers)
+        .map_err(failure)?;
+    let mut dec = match Decoder::with_seqs(
+        &g,
+        &dw,
+        opt.ctx,
+        w.cfg.rms_eps,
+        w.cfg.rope_freq_base as f32,
+        false,
+        opt.kv_q8,
+        opt.hot,
+        opt.vision.is_some(),
+        opt.seqs,
+    ) {
+        Ok(d) => d,
+        Err(e) => {
+            dw.free(&g);
+            return Err(failure(e));
+        }
+    };
+    // Everything the decoder ever allocates on the device is allocated here, under the budget check:
+    // the prefill scratch too, which otherwise comes with the first long prompt.
+    let mut result = dec
+        .set_host_cache_budget(opt.host_cache_budget)
+        .map_err(failure);
+    if result.is_ok() && opt.depth.drafts() > 0 && opt.shortlist > 0 {
+        let ids = spec::shortlist_ids(special, opt.shortlist);
+        result = dec
+            .set_shortlist(&ids, spec::SHORTLIST_RING)
+            .map_err(failure);
+    }
+    if result.is_ok() {
+        // Account for the shortlist before checking the remaining device budget.
+        dec.select_server_chunk();
+        result = dec.prefill_alloc().map_err(failure);
+    }
+    // the tower's scratch is the prefill scratch: after it exists
+    let mut tower: Option<Tower> = None;
+    if let (Ok(()), Some(v)) = (&result, &opt.vision) {
+        match Tower::load(&g, &dec, v) {
+            Ok(t) => tower = Some(t),
+            Err(e) => result = Err(e),
+        }
+    }
+    let mut sess = Session::for_decoder(&dec);
+    sess.set_park_budget(opt.park_budget);
+    let mut load_s = t_load.elapsed().as_secs_f64();
+    let waited = next.is_some();
+    // TODO B6: a log that cannot be opened is reported, not fatal
+    let mut round_log = opt.round_log.as_deref().and_then(crate::rounds::open);
+    // While the model sits in VRAM the n-gram table stays in RAM: a row that memory pressure evicted
+    // costs 0.4–1.0 ms per token (TODO L7). On its own thread: a cold table is 11.5 GB of reads.
+    let mut pin = None;
+    if result.is_ok() {
+        loaded.store(true, Ordering::Relaxed);
+        eprintln!("engine: model loaded in {load_s:.2} s");
+        if !waited {
+            // loaded at start (`preload`): no request's `load_ms`
+            load_s = 0.0;
+        }
+        // TODO B9: what the load allocated, per buffer class and heap, against the heap budgets
+        for l in dec.memory_report(&dw).lines() {
+            eprintln!("engine: {l}");
+        }
+        let w = w.clone();
+        pin = Some(std::thread::spawn(move || {
+            let t = Instant::now();
+            let r = w.model.lock(&w.ple_table.t);
+            match &r {
+                Ok(()) => eprintln!(
+                    "engine: n-gram table locked in RAM after {:.1} s",
+                    t.elapsed().as_secs_f64()
+                ),
+                Err(e) => eprintln!(
+                    "engine: n-gram table not locked ({e}); raise LimitMEMLOCK for this service"
+                ),
+            }
+            r.is_ok()
+        }));
+    }
+    if result.is_ok() {
+        let mut shop = run::Shop {
+            g: &g,
+            w,
+            eog,
+            opt,
+            dec: &mut dec,
+            sess: &mut sess,
+            tower: &mut tower,
+            round_log: &mut round_log,
+            load_s,
+            promoted_last: [0; 2],
+        };
+        result = jobs::serve_jobs(&mut shop, rx, next, opt.idle);
+    }
+    sess.destroy(&mut dec);
+    if let Some(t) = tower {
+        t.destroy(&g);
+    }
+    dec.destroy();
+    dw.free(&g);
+    if pin.is_some_and(|h| h.join().unwrap_or(false)) {
+        let _ = w.model.unlock(&w.ple_table.t);
+    }
+    result
+}

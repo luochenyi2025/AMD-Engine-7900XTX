@@ -1,0 +1,17 @@
+# 大文件 / 原始数据不入库
+*.npy
+*.jsonl
+*.tar.xz
+*.gguf
+*.spv
+
+# 日志临时文件
+*.log.bak
+serve.log
+serve.err.log
+rollback.log
+
+# 系统文件
+.DS_Store
+Thumbs.db
+Desktop.ini

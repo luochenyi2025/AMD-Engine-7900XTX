@@ -1,0 +1,51 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+// MTP block input (research/01 §9.1), workgroup s = stream s (4 × 256 threads):
+//   e = dequant(token_embd[tok]) (Q5_K, as embed.comp);  cat[s] = [rms(e) · enorm ; rms(h_s) · hnorm_s]
+// cat is f32[4][4096], the input of the per-stream eh_proj mat-vec. tok is read from a u32 address
+// (the step buffer, or the previous draft's sampler output, so drafts chain without the host).
+// FIX: h rms is computed over FULL width (8192 = hc*n_embd), NOT per-stream (2048).
+#include "common.glsl"
+layout(local_size_x = 256) in;
+layout(push_constant, scalar) uniform P {
+    U32Buf tok;    // u32[1]
+    U8Buf emb;     // token_embd, 1408 B per row
+    F32Buf enorm;  // f32[2048]
+    F32Buf hnorm;  // f32[8192]
+    F32Buf h;      // f32[8192] hidden row of the previous position (zeros at position 0)
+    F32Buf cat;    // out f32[4][4096]
+    float eps;
+    uint pad;
+} p;
+#include "mtp_input.glsl"
+void main() {
+    uint s = gl_WorkGroupID.x, t = gl_LocalInvocationIndex;
+    uint64_t row = uint64_t(p.emb) + uint64_t(p.tok.v[0]) * 1408ul;
+    float e[8], hv[8];
+    float se = 0.0;
+    [[unroll]] for (uint j = 0u; j < 8u; j++) {
+        uint i = t + 256u * j;
+        e[j] = q5k(row, i);
+        hv[j] = p.h.v[2048u * s + i];  // per-stream load for cat output
+        se += e[j] * e[j];
+    }
+    float re = 1.0 / sqrt(wg_sum(se) / 2048.0 + p.eps);
+
+    // --- FIX: full-width h rms (8192 elements, all 4 streams) ---
+    float sh = 0.0;
+    [[unroll]] for (uint str = 0u; str < 4u; str++) {
+        [[unroll]] for (uint j = 0u; j < 8u; j++) {
+            uint i = t + 256u * j;
+            float hv_all = p.h.v[2048u * str + i];
+            sh += hv_all * hv_all;
+        }
+    }
+    float rh = 1.0 / sqrt(wg_sum(sh) / 8192.0 + p.eps);
+    // --- END FIX ---
+
+    [[unroll]] for (uint j = 0u; j < 8u; j++) {
+        uint i = t + 256u * j;
+        p.cat.v[4096u * s + i] = e[j] * re * p.enorm.v[i];
+        p.cat.v[4096u * s + 2048u + i] = hv[j] * rh * p.hnorm.v[2048u * s + i];
+    }
+}

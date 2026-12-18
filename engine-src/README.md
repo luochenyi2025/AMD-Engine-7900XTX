@@ -1,0 +1,76 @@
+# AMD-Engine
+
+Run **Qwen4-35B-A3B** on a single **Radeon RX 7900 XTX (24 GB)** with up to 262,144 tokens of context.
+The Rust server uses Vulkan on Linux and supports OpenAI and Anthropic chat APIs.
+
+## Performance
+
+RX 7900 XTX · 2,048-token chunks · December 12, 2026 · [Benchmark settings and results](docs/benchmarks.md)
+
+| Text prompt | Cold prefill | First token | Default decode | Sparse decode¹ |
+| --- | ---: | ---: | ---: | ---: |
+| Copy · 1,307 tokens | 5,244 tok/s | 257 ms | 298.6 tok/s | **306.4 tok/s** |
+| Long · 19,505 tokens | 5,155 tok/s | 3.79 s | 331.9 tok/s | **338.5 tok/s** |
+| Reasoning · 407 tokens | 3,574 tok/s | 121 ms | 311.5 tok/s | **319.7 tok/s** |
+| 250K · 249,978 tokens | 4,651 tok/s | 53.76 s | 267.6 tok/s | **271.3 tok/s** |
+
+Medians, except for one cold 250K request. Cold timings use the default build. Decode includes cache hits.
+
+¹ [Sparse decode](docs/benchmarks.md#how-to-read-the-results) is opt-in because it slowed cold prefill with vision enabled.
+
+- **[Vision](docs/benchmarks.md#vision)** · With `--mmproj FILE`, the engine took **377 ms** to produce the first token for a 768 × 768 image, including **152 ms** to encode it. A cached repeat took **10 ms**.
+- **[Subagents](docs/benchmarks.md#subagents)** · Experimental `--seqs 2` lets two cached text requests run together. In a 262K-context test, a 250K-token parent and a 180K-token subagent each resumed with **one prompt token** left to process. Image requests run alone.
+
+## Download
+
+1. Clone the engine and create the model directory.
+
+   ```sh
+   git clone https://github.com/Maggus407/AMD-Engine.git
+   cd AMD-Engine
+   mkdir -p models
+   ```
+
+2. Download **both** Unsloth `UD-IQ4_XS` files into `models/` and keep their original names.
+
+   [Part 1 · 20.5 GB][part1] · [Part 2 · 11.5 GB][part2] · [Terminal download and SHA-256 checks](docs/setup.md#get-the-model)
+
+## Quick start
+
+Use Linux with Mesa RADV, the Vulkan loader, `rustup` and `glslangValidator` 16.6 or newer.
+[Check the requirements](docs/setup.md#requirements) before building.
+
+```sh
+cargo build --release --locked -p server -p cli
+target/release/amd-engine info
+```
+
+> [!WARNING]
+> Save your work and free about 21.7 GiB of VRAM before the first request. A GPU reset can close your desktop session.
+> Keep the server on localhost. It has no authentication and shares caches across clients.
+
+```sh
+target/release/amd-engine-server --ctx 131072
+```
+
+Send a request from another terminal. The first request loads the model.
+
+```sh
+curl http://127.0.0.1:8090/v1/chat/completions -H 'Content-Type: application/json' -d '{
+  "model": "amd-engine",
+  "messages": [{"role": "user", "content": "Write a haiku about VRAM."}],
+  "chat_template_kwargs": {"enable_thinking": false},
+  "max_tokens": 128
+}'
+```
+
+## Guides
+
+- [Setup and troubleshooting](docs/setup.md) · [Smaller RDNA3 cards](docs/setup.md#smaller-rdna3-cards)
+- [Server options and APIs](docs/server.md) · [Multi-agent cache](docs/server.md#sizing-the-multi-agent-cache) · [Qwen Code](docs/server.md#qwen-code)
+- [Benchmarks and tests](docs/benchmarks.md) · [250K retrieval](docs/benchmarks.md#long-context-retrieval) · [Contributing](CONTRIBUTING.md)
+
+[MIT licence](LICENSE) · [Third-party notices and credits](THIRD-PARTY-NOTICES.md)
+
+[part1]: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf?download=true
+[part2]: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf?download=true

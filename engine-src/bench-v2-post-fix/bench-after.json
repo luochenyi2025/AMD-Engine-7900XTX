@@ -1,0 +1,26 @@
+{
+  "2k": {
+    "decode_tps": 288.23213547492594,
+    "prefill_tps": 1146.9340994605132,
+    "ttft_ms": 71.432602,
+    "prompt_tokens": 74,
+    "completion_tokens": 200,
+    "content": "# Transformer Self-Attention 计算原理深度解析\n\n---\n\n## 一、整体架构概览\n\n```\n输入序列 x ∈ ℝ^{n×d_model}\n        │\n        ▼\n┌───────────────────────┐\n│   Multi-Head Attention │ ◄── RoPE 位置编码注入\n│         + Add & Norm   │\n└───────────┬───────────┘\n            │\n            ▼\n┌───────────────────────┐\n│    Feed-Forward Network│\n│         + Add & Norm   │\n└───────────┬───────────┘\n            │\n            ▼\n        输出序列\n```\n\n---\n\n## 二、Q、K、V 矩阵的本质\n\n### 2.1 核心思想：检索式信息提取\n\nSelf-Attention 的核心类比是 **\"软字典查询\"**：\n\n| 角色 | 名称 |"
+  },
+  "20k": {
+    "decode_tps": 261.9530940326048,
+    "prefill_tps": 5070.9593190298065,
+    "ttft_ms": 1199.654123,
+    "prompt_tokens": 6040,
+    "completion_tokens": 77,
+    "content": "根据您提供的信息，关键内容如下：\n\n- **会议时间**：明天下午3点  \n- **会议地点**：杭州市西湖区文三路88号会议室  \n- **预算**：¥150,000  \n- **参会人员**：张三、李四、王五  \n\n该会议主题为“Qwen4 AMD-Engine部署评审”。"
+  },
+  "128k": {
+    "decode_tps": 284.1129288518188,
+    "prefill_tps": 4439.965417889772,
+    "ttft_ms": 11161.703889,
+    "prompt_tokens": 49525,
+    "completion_tokens": 64,
+    "content": "根据您提供的长文本内容，标记为**【关键】**的信息如下：\n\n*   **项目代号**：ATLAS\n*   **负责人**：赵六\n*   **截止日期**：2027年1月15日\n*   **资金来源**：科技部重点研发计划"
+  }
+}

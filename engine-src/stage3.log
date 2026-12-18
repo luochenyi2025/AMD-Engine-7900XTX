@@ -1,0 +1,54 @@
+========== 阶段 3：256K benchmark ==========
+
+=== 0. 停旧 engine ===
+
+=== 1. 启动 ctx 256K + spec 2 ===
+
+=== VRAM ===
+        USED_VRAM: 222 MB
+
+=== RAM ===
+               total        used        free      shared  buff/cache   available
+Mem:            30Gi       1.9Gi       456Mi        10Mi        28Gi        28Gi
+Swap:           30Gi        45Mi        30Gi
+
+=== 2. Benchmark 四场景 ===
+
+--- 2K 短 prompt (ctx 256K, spec 2) ---
+  prompt_tokens: 43
+  prompt_per_second: 510 t/s
+  predicted_tokens: 200
+  predicted_per_second: 178 t/s
+  ttft_ms: 272
+  total_ms: 1207
+  draft_n_accepted: 109
+  host_us.ple: 1344.7
+
+--- 20K 中 prompt ---
+  prompt_tokens: 2532
+  prompt_per_second: 4816 t/s
+  predicted_tokens: 38
+  predicted_per_second: 227 t/s
+  ttft_ms: 534
+  total_ms: 694
+  draft_n_accepted: 18
+  host_us.ple: 594.4
+
+--- 128K 长 prompt ---
+  prompt_tokens: 13981
+  prompt_per_second: 5083 t/s
+  predicted_tokens: 25
+  predicted_per_second: 245 t/s
+  ttft_ms: 2759
+  total_ms: 2853
+  draft_n_accepted: 12
+  host_us.ple: 8.6
+
+--- 256K 长 prompt ---
+bash: line 54: /usr/bin/python3: Argument list too long
+
+=== 3. Benchmark 后 VRAM/RAM ===
+        USED_VRAM: 21976 MB
+               total        used        free      shared  buff/cache   available
+Mem:            30Gi       5.3Gi       999Mi        10Mi        24Gi        24Gi
+Swap:           30Gi        45Mi        30Gi

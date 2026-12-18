@@ -1,0 +1,51 @@
+# 192.168.31.200 综合性能力测试执行日志
+日期: 2026-12-17
+执行方式: SSH 只读采集 + 运行吞吐计算脚本（未改动生产进程）
+
+## 环境采集
+OS: Ubuntu 26.04.1 LTS, kernel 7.0.0-48-generic
+GPU: RX 7900 XTX (gfx1100), BDF 0000:03:00.0
+ROCm/HIP: hipconfig / rocminfo 存在, /opt/rocm (7.16.26385)
+Mesa: mesa-vulkan-drivers 26.2.4 包 + /usr/lib/.../libvulkan_radeon.so 已替换为 26.3.2 (sha 7da1ab7a...)
+备份: libvulkan_radeon.so.bak-26.2.4 (sha 03ba1046...)
+生产服务: PID 85189, port 18796, health={"status":"ok","loaded":true,"pending":0}
+模型: Qwen4-35B-A3B-UD-IQ4_XS shard1(20G)+shard2(11G), mmproj-BF16.gguf(861M)
+上下文: n_ctx=262144 (256K)
+
+## 任务 2 数学验证
+Prefill: 12000 / 4.2 = 2857.14 token/s
+Decode: 1 / 0.012 = 83.33 token/s
+总耗时: 4.2 + 800*0.012 = 13.8 s
+
+## 任务 3 脚本实跑（真实日志 p0-long.jsonl）
+生成 /home/luochenyi/perf-log.json:
+prefill_tokens=19505, prefill_time=3.6534s, decode_tokens=512, decode_time=1.4587s
+运行 perf_throughput.py:
+prefill_tps: 5338.86 token/s
+decode_tps: 351.00 token/s
+异常路径验证: 缺失文件 -> [ERROR] 日志文件不存在
+
+## 实时在线测试（2026-12-17，对生产 127.0.0.1:18796，未重启服务）
+测试前: health ok/loaded=true, VRAM USED 22738 / FREE 1822 / TOTAL 24560 MB
+[copy] 1307-token prompt, n=256, 3 seeds:
+  prefill median 5528.81 token/s (0.2364s), decode median 329.71 token/s (0.7764s), TTFT 244.7ms
+[long] 19505-token prompt, n=256, 3 seeds:
+  prefill median 5356.86 token/s (3.6411s), decode median 338.46 token/s (0.7564s), TTFT 3648.9ms
+perf_throughput.py on fresh /home/luochenyi/perf-log.json:
+  prefill_tps: 5356.90 token/s
+  decode_tps:  338.45 token/s
+测试后: health ok/loaded=true
+
+## 满上下文 262144 实测（2026-12-17，生产 127.0.0.1:18796）
+构造方式: long250k.txt(249978 rendered tokens) + " the"*k，amd-engine render 精确校验
+[边界] 精确 262144 token prompt -> HTTP 400 exceed_context_size_error:
+  "the request (262144 tokens) exceeds the available context size (262144 tokens)"
+[满填充] 262143 token prompt + 1 output（总计 262144）:
+  prefill 4453.1 tok/s, TTFT 58876.3 ms, wall 58.95 s, cached 0.0, 正常完成
+[满上下文+解码] 261632 token prompt + 512 output（总计 262144）:
+  prefill 4403.1 tok/s, TTFT 59432.2 ms, decode 279.0 tok/s,
+  drafts 309/370 (83.5%), round median 9.09 ms, wall 61.33 s
+测试后 health ok/loaded=true, VRAM USED 22738 / FREE 1822 MB（与测试前一致）
+
+## 任务 4 原文复述
+ROCm 环境下 gfx1100 显卡部署长上下文模型，要区分原生 HIP 优化版本与通用 GGUF 版本，两者显存占用、速度、上下文上限差异很大。

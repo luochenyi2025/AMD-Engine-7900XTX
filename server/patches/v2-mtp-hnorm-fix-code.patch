@@ -1,0 +1,192 @@
+diff --git a/crates/reference/src/mtp.rs.bak b/crates/reference/src/mtp.rs.bak
+new file mode 100644
+index 0000000..52eeb08
+--- /dev/null
++++ b/crates/reference/src/mtp.rs.bak
+@@ -0,0 +1,97 @@
++//! The MTP draft block.
++
++use super::*;
++
++/// State of the MTP context: block 40's own KV + indexer cache, one cell per position fed so far.
++#[derive(Default)]
++pub struct MtpState {
++    pub attn: AttnCache,
++}
++
++impl MtpState {
++    pub fn n_past(&self) -> usize {
++        self.attn.k.len() / 512
++    }
++    /// Drop every cell at position >= `pos` (rejected drafts).
++    pub fn truncate(&mut self, pos: usize, ratio: usize) {
++        let a = &mut self.attn;
++        a.k.truncate(pos * 512);
++        a.v.truncate(pos * 512);
++        a.idx_raw.truncate(pos * 128);
++        a.idx_pooled.truncate(pos / ratio * 128);
++    }
++}
++
++impl Reference<'_> {
++    /// MTP block (section 9.1): tokens `toks` at the next positions of `st`, each paired with the hidden
++    /// row `h` (`T × 8192`, the target's `h_nextn` of the previous position, or the MTP's own output when
++    /// drafting). Returns logits for the requested rows and the MTP output rows `h_out` (`T × 8192`).
++    pub fn forward_mtp(
++        &self,
++        st: &mut MtpState,
++        toks: &[u32],
++        h: &[f32],
++        want: Logits,
++        tr: &mut Trace,
++    ) -> Output {
++        let w = self.w;
++        let m = &w.mtp;
++        let l = &m.layer;
++        let il = l.il;
++        let t_n = toks.len();
++        assert_eq!(h.len(), t_n * DW);
++        let eps = self.eps();
++        let pos0 = st.n_past();
++        tr.reset_occurrences();
++        let enorm = vecf(w, &m.enorm);
++        let hnorm = vecf(w, &m.hnorm);
++        // per stream: [rms(e)*enorm ; rms(h_s)*hnorm_s] -> eh_proj
++        let mut cat = Vec::with_capacity(t_n * HC * 2 * D);
++        for (t, &tok) in toks.iter().enumerate() {
++            let e = w.token_embd.dequant_rows(&w.model, tok as u64, 1);
++            let en = rms_norm(&e, Some(&enorm), eps);
++            for s in 0..HC {
++                let o = t * DW + s * D;
++                cat.extend_from_slice(&en);
++                cat.extend(rms_norm(
++                    &h[o..o + D],
++                    Some(&hnorm[s * D..(s + 1) * D]),
++                    eps,
++                ));
++            }
++        }
++        let mut res = self.mm(&m.eh_proj, &cat); // (T*HC) × 2048 = T × 8192
++        tr.put("mtp_eh_proj", &res);
++        let (x, inj) = self.hc_mix(&res, &l.hc_attn, il, tr);
++        let Mixer::Attn(at) = &l.mixer else {
++            unreachable!()
++        };
++        // text positions: the MTP context of a sequence with images is the engine's business (TODO V6)
++        let pos: Vec<[u32; 3]> = (0..(pos0 + t_n) as u32).map(|p| [p; 3]).collect();
++        let a = self.attn(&mut st.attn, at, il, &pos, &x, tr);
++        hc_combine(&mut res, &a, &inj);
++        let (x, inj) = self.hc_mix(&res, &l.hc_ffn, il, tr);
++        let f = self.moe(&l.moe, il, &x, tr);
++        hc_combine(&mut res, &f, &inj);
++        tr.put("mtp_h_out", &res);
++        let rows: Vec<usize> = match want {
++            Logits::None => vec![],
++            Logits::Last => vec![t_n - 1],
++            Logits::All => (0..t_n).collect(),
++        };
++        let mut logits = Vec::new();
++        if !rows.is_empty() {
++            let sel: Vec<f32> = rows
++                .iter()
++                .flat_map(|&t| res[t * DW..(t + 1) * DW].iter().copied())
++                .collect();
++            let fin = self.mixer_final(&sel, &m.head_norm, &m.head_down, &m.head_up);
++            logits = self.mm(&w.output, &fin);
++        }
++        Output {
++            logits,
++            rows,
++            h_nextn: res,
++        }
++    }
++}
+diff --git a/kernels/mtp_in.comp b/kernels/mtp_in.comp
+index 53da433..dbd9e3e 100644
+--- a/kernels/mtp_in.comp
++++ b/kernels/mtp_in.comp
+@@ -4,6 +4,7 @@
+ //   e = dequant(token_embd[tok]) (Q5_K, as embed.comp);  cat[s] = [rms(e) · enorm ; rms(h_s) · hnorm_s]
+ // cat is f32[4][4096], the input of the per-stream eh_proj mat-vec. tok is read from a u32 address
+ // (the step buffer, or the previous draft's sampler output, so drafts chain without the host).
++// FIX: h rms is computed over FULL width (8192 = hc*n_embd), NOT per-stream (2048).
+ #include "common.glsl"
+ layout(local_size_x = 256) in;
+ layout(push_constant, scalar) uniform P {
+@@ -21,16 +22,27 @@ void main() {
+     uint s = gl_WorkGroupID.x, t = gl_LocalInvocationIndex;
+     uint64_t row = uint64_t(p.emb) + uint64_t(p.tok.v[0]) * 1408ul;
+     float e[8], hv[8];
+-    float se = 0.0, sh = 0.0;
++    float se = 0.0;
+     [[unroll]] for (uint j = 0u; j < 8u; j++) {
+         uint i = t + 256u * j;
+         e[j] = q5k(row, i);
+-        hv[j] = p.h.v[2048u * s + i];
++        hv[j] = p.h.v[2048u * s + i];  // per-stream load for cat output
+         se += e[j] * e[j];
+-        sh += hv[j] * hv[j];
+     }
+     float re = 1.0 / sqrt(wg_sum(se) / 2048.0 + p.eps);
+-    float rh = 1.0 / sqrt(wg_sum(sh) / 2048.0 + p.eps);
++
++    // --- FIX: full-width h rms (8192 elements, all 4 streams) ---
++    float sh = 0.0;
++    [[unroll]] for (uint str = 0u; str < 4u; str++) {
++        [[unroll]] for (uint j = 0u; j < 8u; j++) {
++            uint i = t + 256u * j;
++            float hv_all = p.h.v[2048u * str + i];
++            sh += hv_all * hv_all;
++        }
++    }
++    float rh = 1.0 / sqrt(wg_sum(sh) / 8192.0 + p.eps);
++    // --- END FIX ---
++
+     [[unroll]] for (uint j = 0u; j < 8u; j++) {
+         uint i = t + 256u * j;
+         p.cat.v[4096u * s + i] = e[j] * re * p.enorm.v[i];
+diff --git a/kernels/mtp_in.comp.bak b/kernels/mtp_in.comp.bak
+new file mode 100644
+index 0000000..53da433
+--- /dev/null
++++ b/kernels/mtp_in.comp.bak
+@@ -0,0 +1,39 @@
++#version 460
++#extension GL_GOOGLE_include_directive : require
++// MTP block input (research/01 §9.1), workgroup s = stream s (4 × 256 threads):
++//   e = dequant(token_embd[tok]) (Q5_K, as embed.comp);  cat[s] = [rms(e) · enorm ; rms(h_s) · hnorm_s]
++// cat is f32[4][4096], the input of the per-stream eh_proj mat-vec. tok is read from a u32 address
++// (the step buffer, or the previous draft's sampler output, so drafts chain without the host).
++#include "common.glsl"
++layout(local_size_x = 256) in;
++layout(push_constant, scalar) uniform P {
++    U32Buf tok;    // u32[1]
++    U8Buf emb;     // token_embd, 1408 B per row
++    F32Buf enorm;  // f32[2048]
++    F32Buf hnorm;  // f32[8192]
++    F32Buf h;      // f32[8192] hidden row of the previous position (zeros at position 0)
++    F32Buf cat;    // out f32[4][4096]
++    float eps;
++    uint pad;
++} p;
++#include "mtp_input.glsl"
++void main() {
++    uint s = gl_WorkGroupID.x, t = gl_LocalInvocationIndex;
++    uint64_t row = uint64_t(p.emb) + uint64_t(p.tok.v[0]) * 1408ul;
++    float e[8], hv[8];
++    float se = 0.0, sh = 0.0;
++    [[unroll]] for (uint j = 0u; j < 8u; j++) {
++        uint i = t + 256u * j;
++        e[j] = q5k(row, i);
++        hv[j] = p.h.v[2048u * s + i];
++        se += e[j] * e[j];
++        sh += hv[j] * hv[j];
++    }
++    float re = 1.0 / sqrt(wg_sum(se) / 2048.0 + p.eps);
++    float rh = 1.0 / sqrt(wg_sum(sh) / 2048.0 + p.eps);
++    [[unroll]] for (uint j = 0u; j < 8u; j++) {
++        uint i = t + 256u * j;
++        p.cat.v[4096u * s + i] = e[j] * re * p.enorm.v[i];
++        p.cat.v[4096u * s + 2048u + i] = hv[j] * rh * p.hnorm.v[2048u * s + i];
++    }
++}
